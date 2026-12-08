@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>SweetStock</title>
+<meta name="claude:search" content="Склад и автозакупка для кондитерского магазина: остатки, поступления, списания, заказы поставщикам через WhatsApp. Светлый интерфейс с розовыми и фиолетовыми акцентами.">
+<link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--v:#6d3fc4;--p:#fdebf3;--r:#d6397a;--t:#2b2038;--m:#756b82;--l:#eee6f2;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+*{box-sizing:border-box}body{margin:0;background:#fff;color:var(--t);font:15px/1.45 Onest,system-ui,sans-serif;display:flex;min-height:100vh}
+nav{width:220px;flex:none;background:var(--p);padding:20px 12px}nav b{display:block;font-size:22px;font-weight:800;color:var(--v);padding:0 10px 18px}
+nav button{display:block;width:100%;text-align:left;border:0;background:none;margin:2px 0}nav button.on{background:#fff;color:var(--v);font-weight:600}
+main{flex:1;min-width:0;padding:24px}h1{margin:0 0 18px;font-size:26px}h2{font-size:17px;margin:0 0 10px}
+button,.btn{font:inherit;border:1px solid var(--l);background:#fff;color:var(--t);border-radius:8px;padding:7px 11px;cursor:pointer;text-decoration:none;display:inline-block}
+.main{background:var(--v);color:#fff;border-color:var(--v)}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));border-block:1px solid var(--l);margin-bottom:18px}.stats div{padding:14px 8px;color:var(--m)}.stats b{display:block;font-size:26px;color:var(--v)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));gap:14px}
+section{border:1px solid var(--l);border-radius:14px;padding:16px;margin-bottom:14px;min-width:0}.grid section{margin:0}
+.row{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center;padding:8px 0;border-top:1px solid var(--l)}
+small{color:var(--m)}.tag{font-size:13px;border-radius:20px;padding:2px 9px;background:var(--p);color:var(--r)}
+.bar{height:8px;width:130px;background:var(--l);border-radius:8px;position:relative}.bar i{display:block;height:100%;border-radius:8px;background:var(--v)}.bar.low i{background:var(--r)}.bar s{position:absolute;left:50%;top:-3px;height:14px;width:2px;background:var(--t)}
+.wrap{overflow-x:auto}table{width:100%;border-collapse:collapse}td,th{text-align:left;padding:9px 6px;border-top:1px solid var(--l);white-space:nowrap}
+pre{white-space:pre-wrap;font:inherit;background:var(--p);padding:12px;border-radius:10px}
+dialog{border:0;border-radius:14px;padding:20px;width:min(380px,92vw);box-shadow:0 10px 60px #2b203844}
+label{display:block;margin-bottom:8px;font-size:13px;color:var(--m)}input,select{display:block;width:100%;font:inherit;padding:8px;border:1px solid var(--l);border-radius:8px}
+#toast{position:fixed;right:16px;bottom:calc(16px + env(safe-area-inset-bottom,0px));background:var(--t);color:#fff;padding:12px 16px;border-radius:10px;max-width:320px}#toast:empty{display:none}
+@media(max-width:700px){body{display:block}nav{width:auto;display:flex;overflow-x:auto;padding:8px}nav b{display:none}nav button{width:auto;white-space:nowrap}main{padding:16px}}
+</style></head><body>
+<nav id="nav"></nav><main id="app"></main><dialog id="dlg"></dialog><div id="toast" role="status"></div>
+<script>
+const $=id=>document.getElementById(id),E=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const day=()=>new Date().toLocaleDateString('ru-RU'),money=n=>Math.round(n).toLocaleString('ru-RU')+' ₸';
+const ST={wait:'Ожидает отправки',sent:'Отправлено',ok:'Подтверждено',done:'Доставлено',off:'Отменено'};
+function seed(){
+const P=(name,cat,qty,unit,min,need,price,sup)=>({id:name,name,cat,qty,unit,min,need,price,sup,date:day()});
+return{shop:'Sweet Cake',
+sups:[{id:'s1',name:'ТОО «Поставщик продуктов»',phone:'+7 700 000 00 00'},{id:'s2',name:'Молочная база',phone:'+7 700 000 00 00'},{id:'s3',name:'УпакСервис',phone:'+7 700 000 00 00'}],
+items:[P('Мука','Бакалея',3,'кг',5,20,350,'s1'),P('Сахар','Бакалея',4,'кг',8,10,520,'s1'),P('Сливочное масло','Молочное',2,'кг',4,5,4800,'s2'),P('Шоколад','Шоколад',12,'кг',5,10,5500,'s1'),P('Сливки','Молочное',9,'л',6,10,2900,'s2'),P('Яйца','Молочное',180,'шт.',100,200,65,'s2'),P('Разрыхлитель','Добавки',900,'г',300,1000,3,'s1'),P('Ванилин','Добавки',250,'г',100,500,12,'s1'),P('Упаковка','Упаковка',140,'шт.',100,300,120,'s3')],
+orders:[],log:[],hist:[240,225,262,248,231,215].map(x=>x*1000)}}
+let D=seed(),tab='Панель';
+try{const x=JSON.parse(localStorage.getItem('ss'));if(x&&x.items)D=x}catch(e){}
+const P=id=>D.items.find(p=>p.id===id),S=id=>D.sups.find(s=>s.id===id)||{name:'—',phone:''};
+const open=o=>['wait','sent','ok'].includes(o.st),value=()=>D.items.reduce((a,p)=>a+p.qty*p.price,0);
+const level=p=>p.qty<p.min/2||p.qty<=0?2:p.qty<p.min?1:p.qty<p.min*1.25?0.5:0;
+function auto(){
+const added=[];
+for(const p of D.items){
+ if(p.qty>=p.min||p.muted||D.orders.some(o=>open(o)&&o.items.some(i=>i.id===p.id)))continue;
+ let o=D.orders.find(o=>o.st==='wait'&&o.sup===p.sup);
+ if(!o){o={n:D.orders.length+1,sup:p.sup,st:'wait',date:day(),items:[]};D.orders.push(o)}
+ o.items.push({id:p.id,name:p.name,unit:p.unit,q:Math.max(p.need,+(p.min-p.qty).toFixed(2))});added.push(p.name)}
+if(added.length){$('toast').textContent='Заканчивается: '+added.join(', ')+'. Добавлено в закупку.';setTimeout(()=>$('toast').textContent='',5000)}}
+const text=o=>o.text||`Здравствуйте! Магазин ${D.shop} хочет оформить заказ:\n\n${o.items.map(i=>`- ${i.name} — ${i.q} ${i.unit}`).join('\n')}\n\nПожалуйста, подтвердите наличие товаров и стоимость заказа.\n\nСпасибо!`;
+function save(){auto();D.hist[6]=value();try{localStorage.setItem('ss',JSON.stringify(D))}catch(e){}render()}
+const btn=(act,id,label,cls='')=>`<button class="${cls}" data-a="${act}" data-id="${E(id)}">${label}</button>`;
+const box=(title,rows,empty)=>`<section><h2>${title}</h2>${rows.join('')||`<small>${empty}</small>`}</section>`;
+const bar=p=>`<div class="bar ${p.qty<p.min?'low':''}" title="Черта — минимум"><i style="width:${Math.max(0,Math.min(100,p.qty/(p.min*2||1)*100))}%"></i><s></s></div>`;
+const logRows=t=>D.log.filter(l=>l.t===t).slice(-5).reverse().map(l=>`<div class="row"><span>${E(l.name)}</span><span>${l.q} ${l.unit} <small>${l.date}</small></span></div>`);
+function chart(){const h=D.hist,m=Math.max(...h,1),pts=h.map((v,i)=>`${i*100+10},${150-v/m*130}`).join(' ');
+return `<section><h2>Стоимость запасов за 7 дней</h2><svg viewBox="0 0 620 160" width="100%" role="img" aria-label="График стоимости запасов"><polygon points="10,155 ${pts} 610,155" fill="#fdebf3"/><polyline points="${pts}" fill="none" stroke="#6d3fc4" stroke-width="3"/></svg><small>Первые 6 дней — демо-данные. Сейчас: ${money(value())}</small></section>`}
+const views={
+'Панель':()=>`<div class="stats">${[[D.items.length,'товаров на складе'],[D.items.filter(p=>level(p)===0.5||level(p)===1).length,'скоро закончатся'],[D.items.filter(p=>level(p)===2).length,'критически мало'],[D.orders.length,'заказов поставщикам'],[money(value()),'стоимость запасов']].map(x=>`<div><b>${x[0]}</b>${x[1]}</div>`).join('')}</div>
+${chart()}<div class="grid">${box('Нужно закупить',D.items.filter(p=>p.qty<p.min).map(p=>`<div class="row"><span>${E(p.name)}<br><small>${p.qty} из ${p.min} ${p.unit}</small></span>${bar(p)}</div>`),'Все остатки выше минимума')}
+${box('Последние поступления',logRows('in'),'Поступлений пока нет')}${box('Последние списания',logRows('out'),'Списаний пока нет')}
+${box('История заказов',D.orders.slice(-5).reverse().map(o=>`<div class="row"><span>№${o.n} ${E(S(o.sup).name)}</span><span class="tag">${ST[o.st]}</span></div>`),'Заказов пока нет')}</div>`,
+'Склад':()=>`<p>${btn('edit','','Добавить товар','main')}</p><div class="wrap"><table><tr><th>Товар</th><th>Остаток</th><th>Минимум</th><th>Цена</th><th>Поставщик</th><th>Поступление</th><th></th></tr>${D.items.map(p=>`<tr><td>${E(p.name)}<br><small>${E(p.cat)}</small></td><td>${p.qty} ${p.unit}${bar(p)}</td><td>${p.min} ${p.unit}</td><td>${money(p.price)}</td><td>${E(S(p.sup).name)}</td><td>${p.date}</td><td>${btn('in',p.id,'Приход')} ${btn('out',p.id,'Списать')} ${btn('edit',p.id,'Изменить')} ${btn('del',p.id,'Удалить')}</td></tr>`).join('')}</table></div>`,
+'Закупки':()=>`<p><small>Демо-режим: WhatsApp API не подключён. Откройте чат с готовым текстом, отправьте сообщение и отметьте это здесь.</small></p>`+(D.orders.slice().reverse().map(o=>`<section><div class="row"><h2>№${o.n} ${E(S(o.sup).name)}</h2><span class="tag">${ST[o.st]}</span></div><small>${o.date}${o.sentAt?', отправлено '+o.sentAt:''}</small><pre>${E(text(o))}</pre>
+${o.st==='wait'?`<a class="btn main" target="_blank" rel="noopener" href="https://wa.me/${S(o.sup).phone.replace(/\D/g,'')}?text=${encodeURIComponent(text(o))}">Открыть WhatsApp</a> ${btn('sent',o.n,'Отметить отправленным')}`:''}${o.st==='sent'?btn('ok',o.n,'Подтверждён','main'):''}${o.st==='ok'?btn('done',o.n,'Доставлен — принять на склад','main'):''} ${open(o)?btn('off',o.n,'Отменить'):''}</section>`).join('')||'<small>Заказ появится, когда остаток станет ниже минимума.</small>'),
+'Поставщики':()=>`<p>${btn('sup','','Добавить поставщика','main')} ${btn('shop','','Название магазина: '+E(D.shop))}</p><div class="grid">${D.sups.map(s=>`<section><h2>${E(s.name)}</h2><p>${E(s.phone)}<br><small>${E(D.items.filter(p=>p.sup===s.id).map(p=>p.name).join(', ')||'Нет товаров')}</small></p>${btn('sup',s.id,'Изменить')} ${D.items.some(p=>p.sup===s.id)||D.orders.some(o=>o.sup===s.id)?'':btn('sdel',s.id,'Удалить')}</section>`).join('')}</div>`};
+function render(){$('nav').innerHTML='<b>SweetStock</b>'+Object.keys(views).map(k=>btn('tab',k,k+(k==='Закупки'&&D.orders.some(o=>o.st==='wait')?' ('+D.orders.filter(o=>o.st==='wait').length+')':''),k===tab?'on':'')).join('');$('app').innerHTML=`<h1>${tab}</h1>`+views[tab]()}
+function form(title,fields,done){
+$('dlg').innerHTML=`<form method="dialog"><h2>${E(title)}</h2>${fields.map(([k,l,v,type,opts])=>`<label>${l}${opts?`<select name="${k}">${opts.map(([a,b])=>`<option value="${E(a)}" ${a===v?'selected':''}>${E(b)}</option>`).join('')}</select>`:`<input name="${k}" value="${E(v)}" required ${type==='number'?'type="number" min="0" step="any"':''}>`}</label>`).join('')}<button class="main">Сохранить</button> <button value="x" formnovalidate>Отмена</button></form>`;
+$('dlg').firstChild.onsubmit=e=>{if(e.submitter&&e.submitter.value==='x')return;const v=Object.fromEntries(new FormData(e.target));for(const f of fields)if(f[3]==='number')v[f[0]]=+v[f[0]];done(v);save()};
+$('dlg').showModal()}
+document.onclick=e=>{
+const b=e.target.closest('[data-a]');if(!b)return;const{a,id}=b.dataset,p=P(id),o=D.orders.find(o=>o.n==id);
+if(a==='tab'){tab=id;return render()}
+if((a==='del'||a==='sdel')&&!b.dataset.sure){b.dataset.sure=1;b.textContent='Точно удалить?';return}
+if(a==='del'){D.items=D.items.filter(x=>x!==p);for(const o of D.orders)if(o.st==='wait'){o.items=o.items.filter(i=>i.id!==id);if(!o.items.length)o.st='off'}}
+else if(a==='sdel')D.sups=D.sups.filter(s=>s.id!==id);
+else if(a==='in'||a==='out')return form((a==='in'?'Поступление: ':'Списание: ')+p.name,[['q','Количество, '+p.unit,'','number']],({q})=>{q=a==='out'?Math.min(q,p.qty):q;if(!q)return;p.qty=+(p.qty+(a==='in'?q:-q)).toFixed(3);if(a==='in')p.date=day();p.muted=false;D.log.push({t:a,name:p.name,unit:p.unit,q,date:day()})});
+else if(a==='edit'){const x=p||{unit:'кг',sup:D.sups[0]?.id};return form(p?'Изменить товар':'Новый товар',[['name','Название',x.name],['cat','Категория',x.cat],['qty','Текущий остаток',x.qty,'number'],['unit','Единица',x.unit,'',['кг','г','л','мл','шт.'].map(u=>[u,u])],['min','Минимальный остаток',x.min,'number'],['need','Сколько заказывать',x.need,'number'],['price','Цена за единицу, ₸',x.price,'number'],['sup','Поставщик',x.sup,'',D.sups.map(s=>[s.id,s.name])]],v=>{if(p)Object.assign(p,v,{muted:false});else D.items.push({...v,id:'p'+Date.now(),date:day()})})}
+else if(a==='sup'){const s=D.sups.find(s=>s.id===id);return form('Поставщик',[['name','Компания',s?.name],['phone','Телефон WhatsApp',s?.phone]],v=>s?Object.assign(s,v):D.sups.push({...v,id:'s'+Date.now()}))}
+else if(a==='shop')return form('Магазин',[['shop','Название',D.shop]],v=>D.shop=v.shop);
+else if(o){
+ if(a==='sent'){o.text=text(o);o.sentAt=day()}
+ if(a==='off'){o.text=text(o);for(const i of o.items)if(P(i.id))P(i.id).muted=true}
+ if(a==='done')for(const i of o.items){const x=P(i.id);if(x){x.qty=+(x.qty+i.q).toFixed(3);x.date=day();D.log.push({t:'in',name:x.name,unit:x.unit,q:i.q,date:day()})}}
+ o.st=a}
+save()};
+save();
+</script></body></html>
